@@ -33,6 +33,8 @@ main().catch((error) => {
 });
 
 async function main() {
+	// Start the model download first, so it runs while the world is built.
+	const riderLoading = createRider();
 	installWorldShaders();
 
 	const canvas = document.querySelector('#biking');
@@ -49,11 +51,10 @@ async function main() {
 	const birds = createBirds();
 	scene.add(sky, ocean.mesh, terrain.group, createVegetation(), createRoadside(), birds.mesh, ...createLights());
 
-	const rider = await createRider();
+	const rider = await riderLoading;
 	scene.add(rider.root);
 	registerScene(scene);
-	await renderer.compileAsync(scene, camera);
-	document.body.classList.add('ready');
+	await Promise.all([renderer.compileAsync(scene, camera), compileShadowPass(renderer, scene, camera)]);
 
 	const params = new URLSearchParams(location.search);
 	const state = { speed: SPEED.cruise, scroll: Number(params.get('at')) || 0, camera: 0, paused: false };
@@ -82,6 +83,7 @@ async function main() {
 	const speedEl = document.querySelector('#speed');
 	const timer = new THREE.Timer();
 	let lastFrame = -Infinity;
+	let started = false;
 	renderer.setAnimationLoop((now) => {
 		// Skip a display refresh when it comes sooner than the cap allows. The
 		// 0.8 slack keeps a 60 Hz screen at 60 fps despite timing jitter.
@@ -107,7 +109,56 @@ async function main() {
 		ambience.update(state.paused ? SPEED.min : state.speed);
 		speedEl.textContent = Math.round(state.speed * 3.6);
 		renderer.render(scene, camera);
+		// The first draw still does some shader work in the GPU driver, so the
+		// loading text stays up until it is done.
+		if (!started) {
+			started = true;
+			document.body.classList.add('ready');
+		}
 	});
+}
+
+const SHADOW_SIDE = {
+	[THREE.FrontSide]: THREE.BackSide,
+	[THREE.BackSide]: THREE.FrontSide,
+	[THREE.DoubleSide]: THREE.DoubleSide,
+};
+
+/**
+ * compileAsync() compiles only the scene's own materials. The shadow pass
+ * would then compile its depth programs one at a time in the first frame,
+ * which blocks the page for seconds when the GPU shader cache is cold.
+ *
+ * This compiles a stand-in for each shadow caster that carries the depth
+ * material the shadow pass will use, set up the same way as getDepthMaterial()
+ * in three's WebGLShadowMap. It compiles them as the shadow pass draws:
+ * into a render target, without fog.
+ */
+async function compileShadowPass(renderer, scene, camera) {
+	const casters = new THREE.Group();
+	scene.traverse((o) => {
+		if (!o.isMesh || !o.castShadow || Array.isArray(o.material)) return;
+		const depth = o.customDepthMaterial ?? new THREE.MeshDepthMaterial();
+		depth.side = o.material.shadowSide ?? SHADOW_SIDE[o.material.side];
+		depth.map = o.material.map;
+		depth.alphaMap = o.material.alphaMap;
+		depth.alphaTest = o.material.alphaTest;
+		// Inherits the geometry and instancing of the real mesh without copying them.
+		const standIn = Object.create(o);
+		standIn.material = depth;
+		standIn.children = [];
+		casters.children.push(standIn);
+	});
+
+	const fog = scene.fog;
+	const target = new THREE.WebGLRenderTarget(1, 1);
+	scene.fog = null;
+	renderer.setRenderTarget(target);
+	const compiling = renderer.compileAsync(casters, camera, scene);
+	renderer.setRenderTarget(null);
+	scene.fog = fog;
+	await compiling;
+	target.dispose();
 }
 
 function createRenderer(canvas) {

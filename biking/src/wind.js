@@ -27,52 +27,69 @@ export const ZONE = {
  * @returns {THREE.MeshDepthMaterial} a depth material with the same patch, for shadows
  */
 export function windify(material, opts) {
-	patch(material, opts);
+	const uniforms = propUniforms(opts);
+	patch(material, uniforms);
 	const depth = new THREE.MeshDepthMaterial({
 		depthPacking: THREE.RGBADepthPacking,
 		map: material.map ?? null,
 		alphaTest: material.alphaTest,
 	});
-	patch(depth, opts);
+	patch(depth, uniforms);
 	return depth;
 }
 
-function patch(material, { height = 1, amp = 0, flutter = 0, wrapLen, wrapMin, zone = ZONE.ANY, ground = true, edge = false }) {
-	const defs = `
-const float uHeight = ${height.toFixed(4)};
-const float uAmp = ${amp.toFixed(4)};
-const float uFlutter = ${flutter.toFixed(4)};
-const float uWrapLen = ${wrapLen.toFixed(1)};
-const float uWrapMin = ${wrapMin.toFixed(1)};
-#define PROP_ZONE ${zone}
-#define PROP_GROUND ${ground ? 1 : 0}
-#define PROP_EDGE ${edge ? 1 : 0}
+/**
+ * Every per-prop setting is a uniform, not a constant in the shader source,
+ * so props that share a base material share one compiled program. Each
+ * program carries the full terrain code, and a cold GPU shader cache takes
+ * about a tenth of a second per program, so fewer programs load much faster.
+ */
+function propUniforms({ height = 1, amp = 0, flutter = 0, wrapLen, wrapMin, zone = ZONE.ANY, ground = true, edge = false }) {
+	return {
+		uHeight: { value: height },
+		uAmp: { value: amp },
+		uFlutter: { value: flutter },
+		uWrapLen: { value: wrapLen },
+		uWrapMin: { value: wrapMin },
+		uZone: { value: zone },
+		uGround: { value: ground },
+		uEdge: { value: edge },
+	};
+}
+
+const PROP_UNIFORMS = /* glsl */ `
+uniform float uHeight;
+uniform float uAmp;
+uniform float uFlutter;
+uniform float uWrapLen;
+uniform float uWrapMin;
+uniform int uZone;
+uniform bool uGround;
+uniform bool uEdge;
 `;
+
+function patch(material, uniforms) {
 	const previous = material.onBeforeCompile;
 	material.onBeforeCompile = (shader, renderer) => {
 		previous?.call(material, shader, renderer);
+		Object.assign(shader.uniforms, uniforms);
 		shader.vertexShader = shader.vertexShader
-			.replace('#include <common>', `#include <common>\n${defs}\n${ZONE_GLSL}`)
+			.replace('#include <common>', `#include <common>\n${PROP_UNIFORMS}\n${ZONE_GLSL}`)
 			.replace('#include <begin_vertex>', `#include <begin_vertex>\n${PROP_GLSL}`);
 	};
-	material.customProgramCacheKey = () => `prop:${defs}`;
+	// An earlier hook (such as litFromBothSides) changes the shader too, so it is part of the key.
+	const key = `prop:${previous ? previous.toString() : ''}`;
+	material.customProgramCacheKey = () => key;
 }
 
 const ZONE_GLSL = /* glsl */ `
 bool inZone(float x, float u, float h) {
-#if PROP_ZONE == 1
-	return x > ROAD_EDGE + 0.3;
-#elif PROP_ZONE == 2
-	return x < -ROAD_EDGE - 0.6 && x > coastLandEnd(u) && h > SEA_LEVEL + 4.0; // above the bare splash zone
-#elif PROP_ZONE == 3
-	return coastKind(u).z > 0.5 && x < bankEndX(u) + 0.5 && h > SEA_LEVEL + 0.5;
-#elif PROP_ZONE == 4
-	return h > SEA_LEVEL - 1.2 && h < SEA_LEVEL + 0.6;
-#elif PROP_ZONE == 5
-	return coastKind(u).x > 0.95 && x > cliffEdgeX(u) && x < -ROAD_EDGE - 0.3;
-#else
+	if (uZone == ${ZONE.LAND}) return x > ROAD_EDGE + 0.3;
+	if (uZone == ${ZONE.COAST}) return x < -ROAD_EDGE - 0.6 && x > coastLandEnd(u) && h > SEA_LEVEL + 4.0; // above the bare splash zone
+	if (uZone == ${ZONE.SAND}) return coastKind(u).z > 0.5 && x < bankEndX(u) + 0.5 && h > SEA_LEVEL + 0.5;
+	if (uZone == ${ZONE.SHORE}) return h > SEA_LEVEL - 1.2 && h < SEA_LEVEL + 0.6;
+	if (uZone == ${ZONE.CLIFF}) return coastKind(u).x > 0.95 && x > cliffEdgeX(u) && x < -ROAD_EDGE - 0.3;
 	return true;
-#endif
 }
 `;
 
@@ -88,16 +105,13 @@ const PROP_GLSL = /* glsl */ `
 	shift.z = mod(iPos.z + uScroll - uWrapMin, uWrapLen) + uWrapMin - iPos.z;
 
 	float staticU = iPos.z + shift.z - uScroll;
-#if PROP_EDGE == 1
-	shift.x += cliffEdgeX(staticU);
-#endif
+	if (uEdge) shift.x += cliffEdgeX(staticU);
 	vec3 wp = iPos + shift;
-#if PROP_GROUND == 1
-	float groundH = terrainH(wp.x, staticU);
-	shift.y += groundH;
-#else
 	float groundH = iPos.y;
-#endif
+	if (uGround) {
+		groundH = terrainH(wp.x, staticU);
+		shift.y += groundH;
+	}
 	bool visible = inZone(wp.x, staticU, groundH);
 
 	float h = clamp(position.y / uHeight, 0.0, 1.4);

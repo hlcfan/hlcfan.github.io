@@ -1,0 +1,183 @@
+:root {
+	--ink: #14212b;
+	--muted: #4d5b64;
+	--accent: #b4471c;
+	--sky-ink: #ffffff;
+	--panel: rgba(250, 250, 246, 0.72);
+	--serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+	--sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+	background: #9cc3e8;
+	color: var(--ink);
+	font-family: var(--sans);
+}
+
+#biking {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.loading {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font-family: var(--mono);
+	font-size: 0.85rem;
+	letter-spacing: 0.08em;
+	color: var(--sky-ink);
+	background: #9cc3e8;
+	transition: opacity 0.8s;
+}
+
+.ready .loading {
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* Without WebGL the sky colour stays as a backdrop and only the nav shows. */
+.biking-failed .loading,
+.biking-failed .hud {
+	display: none;
+}
+
+.overlay {
+	position: fixed;
+	left: 0;
+	right: 0;
+	display: flex;
+	justify-content: space-between;
+	gap: 2rem;
+	padding: clamp(1rem, 3vw, 2.5rem);
+	pointer-events: none;
+	transition: opacity 0.4s;
+}
+
+.overlay > * {
+	pointer-events: auto;
+}
+
+.ui-hidden .overlay {
+	opacity: 0;
+}
+
+.ui-hidden .overlay > * {
+	pointer-events: none;
+}
+
+.top {
+	top: 0;
+	justify-content: flex-end;
+	align-items: flex-start;
+	color: var(--sky-ink);
+	background: linear-gradient(to bottom, rgba(18, 52, 92, 0.35), transparent);
+}
+
+.bottom {
+	bottom: 0;
+	justify-content: flex-end;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+nav {
+	display: flex;
+	gap: 1.4rem;
+	padding-top: 0.5rem;
+}
+
+a {
+	color: var(--ink);
+	text-decoration: none;
+}
+
+nav a {
+	color: var(--sky-ink);
+	text-shadow: 0 1px 8px rgba(10, 30, 60, 0.4);
+	font-size: 0.9rem;
+	letter-spacing: 0.04em;
+	border-bottom: 1px solid transparent;
+}
+
+nav a:hover,
+nav a:focus-visible {
+	border-color: var(--sky-ink);
+}
+
+.hud {
+	display: grid;
+	grid-template-columns: auto auto;
+	align-items: center;
+	gap: 0.3rem 1rem;
+	padding: 0.7rem 0.9rem;
+	font-family: var(--mono);
+	font-size: 0.72rem;
+	color: var(--muted);
+	background: var(--panel);
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+	border: 1px solid rgba(255, 255, 255, 0.6);
+	border-radius: 10px;
+	box-shadow: 0 8px 30px rgba(20, 40, 60, 0.18);
+}
+
+.speed {
+	color: var(--ink);
+}
+
+#speed {
+	font-size: 1.5rem;
+	color: var(--accent);
+	font-variant-numeric: tabular-nums;
+}
+
+#sound {
+	justify-self: end;
+	padding: 0.3rem 0.6rem;
+	font: inherit;
+	color: var(--ink);
+	background: rgba(255, 255, 255, 0.5);
+	border: 1px solid rgba(20, 33, 43, 0.2);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+#sound:hover,
+#sound:focus-visible,
+#sound[aria-pressed='true'] {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.keys {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+
+/* Phones have no keyboard. */
+@media (hover: none) {
+	.keys {
+		display: none;
+	}
+}

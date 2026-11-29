@@ -32,7 +32,7 @@ plugins:
 exclude:
   - Gemfile
   - Gemfile.lock
-  - desk-src/
+  - biking/
   - node_modules/
   - vendor/
   - package.json

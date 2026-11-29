@@ -2,7 +2,7 @@ _site
 .bundle
 .sass-cache
 .DS_Store
-assets/js/desk/
+assets/biking/
 node_modules/
 vendor/
 test-results/

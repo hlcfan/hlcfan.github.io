@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="{{ page.lang | default: site.lang | default: "en" }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{ site.title | escape }}</title>
+  <meta name="description" content="{{ site.description | default: site.title | strip | escape }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23ffb36b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ '/assets/biking/main.css' | relative_url }}">
+  {%- feed_meta -%}
+</head>
+<body>
+  <canvas id="biking" aria-label="A rider on a motorcycle on a coast road in the morning"></canvas>
+
+  <div class="loading" aria-live="polite">Starting the engine…</div>
+
+  <header class="overlay top">
+    <h1 class="sr-only">{{ site.title | escape }}</h1>
+    <nav id="nav" aria-label="Main">
+      <a href="{{ '/posts/' | relative_url }}">Posts</a>
+      <a href="{{ '/about/' | relative_url }}">About</a>
+      <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+    </nav>
+  </header>
+
+  <aside class="overlay bottom" aria-label="Ride controls">
+    <div class="hud">
+      <div class="speed"><span id="speed">0</span> km/h</div>
+      <button id="sound" type="button" aria-pressed="false">Sound off</button>
+      <p class="keys">W S A D ride · C camera · H hide</p>
+    </div>
+  </aside>
+
+  <script type="module" src="{{ '/assets/biking/main.js' | relative_url }}"></script>
+</body>
+</html>

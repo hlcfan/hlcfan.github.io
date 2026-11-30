@@ -5,7 +5,8 @@
     "build": "vite build --config biking/vite.config.js",
     "dev": "vite build --config biking/vite.config.js --watch --mode development",
     "size": "node scripts/size.js",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "model": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python biking/blender/build_rider.py"
   },
   "repository": {
     "type": "git",
